@@ -10,7 +10,8 @@ demo — same Marvel script on stage, a different grant.
 
 **Setup lives in [SETUP.md](SETUP.md).** Human + agent onboarding
 (Neon, Auth0, Vercel AI SDK, CIBA dashboard, MCPs):
-**[CONTRIBUTING.md](CONTRIBUTING.md)**.
+**[CONTRIBUTING.md](CONTRIBUTING.md)**. Customer-zero QA:
+**[docs/getting-started.md](docs/getting-started.md)**.
 
 ![Hero Shield landing page](docs/images/landing.jpg)
 
