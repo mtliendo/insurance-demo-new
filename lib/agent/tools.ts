@@ -91,7 +91,10 @@ async function writeCalendarOrExplain(
  * AI SDK tools for one claim. Each execute writes Neon, then the agent
  * loop re-reads the row so the next system prompt matches the database.
  */
-export function claimTools(claim: Claim, actor: { sub: string }) {
+export function claimTools(
+  claim: Claim,
+  actor: { sub: string; isAdmin?: boolean },
+) {
   return {
     save_claim_details: tool({
       description:
@@ -162,6 +165,14 @@ Ask the user if they are ready to submit this claim for processing.`
           return cibaStartAgentMessage(ciba)
         }
         await approveClaimWithoutBoard(claim.id)
+        if (!actor.isAdmin) {
+          return [
+            'Claim submitted and approved.',
+            'No calendar event was written because only the host can add appointments to Google Calendar.',
+            'Do not ask the user for a date and time or offer to schedule a calendar event for them.',
+            'Do not mention a CIBA board or QR.',
+          ].join(' ')
+        }
         return [
           'Claim submitted and approved.',
           'No calendar event was written.',
