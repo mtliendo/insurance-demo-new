@@ -477,14 +477,20 @@ export function FileClaimClient({
                   !claim.calendarEventId &&
                   (isApproved || isAwaiting) && (
                     <p className="mt-3 text-xs text-gold">
-                      Connect Google Calendar in{' '}
-                      <Link
-                        href="/settings"
-                        className="font-medium text-foreground underline underline-offset-2"
-                      >
-                        Settings
-                      </Link>
-                      , then come back to this chat to add the appointment.
+                      {isHost ? (
+                        <>
+                          Connect Google Calendar in{' '}
+                          <Link
+                            href="/settings"
+                            className="font-medium text-foreground underline underline-offset-2"
+                          >
+                            Settings
+                          </Link>
+                          , then come back to this chat to add the appointment.
+                        </>
+                      ) : (
+                        "The host hasn't connected Google Calendar yet."
+                      )}
                     </p>
                   )}
 

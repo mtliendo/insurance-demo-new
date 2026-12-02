@@ -20,7 +20,7 @@ const MAX_TURNS = 6
 export async function runAgent(
   claim: Claim,
   history: ChatMessage[],
-  actor: { sub: string },
+  actor: { sub: string; isAdmin?: boolean },
 ): Promise<{ reply: string; claim: Claim }> {
   const firstUser = history.findIndex((m) => m.role === 'user')
   const trimmed = firstUser >= 0 ? history.slice(firstUser) : []
@@ -30,7 +30,14 @@ export async function runAgent(
   async function instructionsForCurrent() {
     current = (await getClaim(claimId)) ?? current
     const googleConnected = await isGoogleConnected()
-    return SYSTEM_PROMPT + '\n\n' + claimContext(current, { googleConnected })
+    return (
+      SYSTEM_PROMPT +
+      '\n\n' +
+      claimContext(current, {
+        googleConnected,
+        isAdmin: Boolean(actor.isAdmin),
+      })
+    )
   }
 
   const result = await generateText({

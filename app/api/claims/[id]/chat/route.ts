@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth0 } from '@/lib/auth0'
 import { runAgent } from '@/lib/agent/run'
 import { addMessage, getClaim, listMessages } from '@/lib/claims'
+import { isAdmin } from '@/lib/host'
 import { buildClaimSnapshot } from '@/lib/snapshot'
 import type { ClaimSnapshot } from '@/lib/types'
 
@@ -36,6 +37,7 @@ export async function POST(
   try {
     const { reply, claim: updated } = await runAgent(claim, history, {
       sub: session.user.sub ?? '',
+      isAdmin: isAdmin(session.user),
     })
     await addMessage(claim.id, 'assistant', reply)
 

@@ -8,6 +8,7 @@ import {
 } from '@/lib/ciba-flow'
 import { resolveEventWindow } from '@/lib/google-calendar'
 import { isBoardDemoEnabled } from '@/lib/demo-flags'
+import { isAdmin } from '@/lib/host'
 import { auth0 } from '@/lib/auth0'
 import {
   approveClaimWithoutBoard,
@@ -22,7 +23,14 @@ import {
 } from '@/lib/agent/system-prompt'
 import type { Claim } from '@/lib/types'
 
-function googleCalendarNotConnectedToolResult(): string {
+function googleCalendarNotConnectedToolResult(admin: boolean): string {
+  if (!admin) {
+    return [
+      'The host has not connected Google Calendar yet, so no calendar event was written.',
+      "Tell the user the host hasn't connected Google Calendar yet.",
+      'Do not link to Settings or tell them to open Settings. Do not mention a CIBA board or QR.',
+    ].join(' ')
+  }
   return [
     'Google Calendar is not connected, so no Token Vault event was written.',
     `Tell the user to connect Google Calendar in ${SETTINGS_CHAT_LINK}. Include that markdown link in your reply.`,
@@ -61,9 +69,9 @@ async function writeCalendarOrExplain(
     case 'already':
       return 'A Google Calendar event is already on this claim. Tell the user it is already on the calendar.'
     case 'no_google':
-      return googleCalendarNotConnectedToolResult()
+      return googleCalendarNotConnectedToolResult(isAdmin(session.user))
     case 'not_admin':
-      return 'This session is not an admin, so Token Vault did not write a calendar event.'
+      return googleCalendarNotConnectedToolResult(false)
     case 'skipped':
       return 'No calendar write for this claim status. If they still need to file, use publish_claim_submission.'
     default:

@@ -10,7 +10,8 @@ import { matchesDemoHost } from '@/lib/host'
 export const dynamic = 'force-dynamic'
 
 const NO_STORE = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate',
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+  Vary: 'Authorization, Cookie',
 }
 
 type SessionUser = {
@@ -41,7 +42,7 @@ async function joinPayload(
     onBoard,
     emailVerified: emailVerifiedFromUser(user as Record<string, unknown>),
     boardSize: settings.boardSize,
-    claimStatus: claim?.status ?? null,
+    ...(onBoard ? { claimStatus: claim?.status ?? null } : {}),
     ciba: ciba
       ? { status: ciba.status, bindingMessage: ciba.binding_message, error: ciba.error }
       : null,
@@ -73,7 +74,10 @@ export async function POST() {
   }
 
   if (!email) {
-    return NextResponse.json({ error: 'Auth0 profile is missing an email.' }, { status: 400 })
+    return NextResponse.json(
+      { error: 'Auth0 profile is missing an email.' },
+      { status: 400, headers: NO_STORE },
+    )
   }
 
   const joiner = await upsertJoiner({

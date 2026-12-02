@@ -12,7 +12,7 @@ type JoinState = {
   onBoard: boolean
   joiner: { name: string; email: string } | null
   boardSize?: number
-  claimStatus: string | null
+  claimStatus?: string | null
   ciba: { status: string; bindingMessage: string; error: string | null } | null
 }
 
