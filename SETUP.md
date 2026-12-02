@@ -90,6 +90,7 @@ AUTH0_DOMAIN=demo-showcase.us.auth0.com
 AUTH0_CLIENT_ID=...
 AUTH0_CLIENT_SECRET=...
 AUTH0_SECRET=            # generate: openssl rand -hex 32
+# AUTH0_GOOGLE_CONNECTION=google-oauth2  # optional override for Token Vault Google connection
 ```
 
 `AUTH0_SECRET` encrypts the session cookie. It is generated locally, not fetched

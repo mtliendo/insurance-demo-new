@@ -1,11 +1,11 @@
 import { auth0 } from '@/lib/auth0'
-import { GOOGLE_CONNECTION } from '@/lib/google-connect'
+import { getGoogleConnection } from '@/lib/google-connect'
 
-export { GOOGLE_CONNECTION, hostConnectAccountHref } from '@/lib/google-connect'
+export { getGoogleConnection, hostConnectAccountHref } from '@/lib/google-connect'
 
 export async function isGoogleConnected(): Promise<boolean> {
   try {
-    await auth0.getAccessTokenForConnection({ connection: GOOGLE_CONNECTION })
+    await auth0.getAccessTokenForConnection({ connection: getGoogleConnection() })
     return true
   } catch {
     return false
@@ -15,7 +15,7 @@ export async function isGoogleConnected(): Promise<boolean> {
 export async function getGoogleAccessToken(): Promise<string | null> {
   try {
     const { token } = await auth0.getAccessTokenForConnection({
-      connection: GOOGLE_CONNECTION,
+      connection: getGoogleConnection(),
     })
     return token ?? null
   } catch {
