@@ -28,8 +28,8 @@ function googleCalendarNotConnectedToolResult(admin: boolean): string {
   if (!admin) {
     return [
       'The host has not connected Google Calendar yet, so no calendar event was written.',
-      "Tell the user the host hasn't connected Google Calendar yet.",
-      'Do not link to Settings or tell them to open Settings. Do not mention a CIBA board or QR.',
+      "Tell the user the host hasn't connected Google Calendar yet and that only the host can add the appointment to Google Calendar once connected.",
+      'Do not link to Settings, do not tell them to open Settings, and do not promise that you will add the event for them later. Do not mention a CIBA board or QR.',
     ].join(' ')
   }
   return [
