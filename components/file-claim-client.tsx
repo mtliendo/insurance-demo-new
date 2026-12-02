@@ -540,39 +540,98 @@ export function FileClaimClient({
   )
 }
 
-const CHAT_LINK_RE = /\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+const CHAT_INLINE_RE =
+  /\*\*\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)\*\*|\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)|\*\*([^*\n]+?)\*\*/g
 
-/** Turn assistant markdown links such as [Settings](/settings) into real links. */
+function renderBoldText(text: string, keyPrefix: string): ReactNode {
+  if (!text.includes('**')) return text
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let i = 0
+  for (const match of text.matchAll(/\*\*([^*\n]+?)\*\*/g)) {
+    const index = match.index ?? 0
+    if (index > lastIndex) parts.push(text.slice(lastIndex, index))
+    parts.push(
+      <strong key={`${keyPrefix}-b-${i++}`} className="font-semibold">
+        {match[1]}
+      </strong>,
+    )
+    lastIndex = index + match[0].length
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return parts.length > 0 ? parts : text
+}
+
+/** Turn assistant markdown links and **bold** spans into real elements. */
 function renderChatLinks(content: string): ReactNode[] {
   const parts: ReactNode[] = []
   let lastIndex = 0
   let key = 0
-  for (const match of content.matchAll(CHAT_LINK_RE)) {
+  for (const match of content.matchAll(CHAT_INLINE_RE)) {
     const index = match.index ?? 0
     if (index > lastIndex) parts.push(content.slice(lastIndex, index))
-    const href = match[2]
-    const external = href.startsWith('http://') || href.startsWith('https://')
-    parts.push(
-      external ? (
-        <a
-          key={key++}
-          href={href}
-          className="font-medium text-hud underline underline-offset-2"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {match[1]}
-        </a>
-      ) : (
-        <Link
-          key={key++}
-          href={href}
-          className="font-medium text-hud underline underline-offset-2"
-        >
-          {match[1]}
-        </Link>
-      ),
-    )
+    const boldLinkLabel = match[1]
+    const boldLinkHref = match[2]
+    const linkLabel = match[3]
+    const linkHref = match[4]
+    const boldText = match[5]
+
+    if (boldLinkHref !== undefined) {
+      const external =
+        boldLinkHref.startsWith('http://') || boldLinkHref.startsWith('https://')
+      parts.push(
+        external ? (
+          <a
+            key={key++}
+            href={boldLinkHref}
+            className="font-semibold text-hud underline underline-offset-2"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {boldLinkLabel}
+          </a>
+        ) : (
+          <Link
+            key={key++}
+            href={boldLinkHref}
+            className="font-semibold text-hud underline underline-offset-2"
+          >
+            {boldLinkLabel}
+          </Link>
+        ),
+      )
+    } else if (linkHref !== undefined && linkLabel !== undefined) {
+      const external =
+        linkHref.startsWith('http://') || linkHref.startsWith('https://')
+      const labelNode = renderBoldText(linkLabel, `l-${key}`)
+      parts.push(
+        external ? (
+          <a
+            key={key++}
+            href={linkHref}
+            className="font-medium text-hud underline underline-offset-2"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {labelNode}
+          </a>
+        ) : (
+          <Link
+            key={key++}
+            href={linkHref}
+            className="font-medium text-hud underline underline-offset-2"
+          >
+            {labelNode}
+          </Link>
+        ),
+      )
+    } else if (boldText !== undefined) {
+      parts.push(
+        <strong key={key++} className="font-semibold">
+          {boldText}
+        </strong>,
+      )
+    }
     lastIndex = index + match[0].length
   }
   if (lastIndex < content.length) parts.push(content.slice(lastIndex))
