@@ -22,8 +22,8 @@ Do not write real passwords, client secrets, access tokens, refresh tokens, data
 | Ask for a calendar appointment with a Chicago time | The assistant writes one Google Calendar event through Token Vault and reports the event time in CT |
 | Check Google Calendar | The event appears on the connected host calendar at the expected time |
 | Ask to cancel the claim | The assistant starts cancel-claim CIBA and tells the user to check email |
-| Open the approval email | The request code is `Cancel-claim-#<id>` for the same claim |
-| Accept the request | The manifest and chat report the claim as cancelled |
+| Open the approval email | The request code is `Cancel-claim-#<id>` for the same claim (case-insensitive match with the manifest ID) |
+| Review and accept the request | Selecting **Review** in the email and **Accept** on the Auth0 page marks the claim cancelled in the manifest and chat |
 | Sign out | The app returns to the signed-out landing page |
 
 Exact assistant wording can vary because the chat is model-driven. QA should validate the behavior, the claim state, the calendar event, and the CIBA result rather than requiring a specific sentence.
@@ -47,10 +47,10 @@ Before you start, use the designated admin test user and the designated Google t
 11. Open Google Calendar as the same Google account that completed consent. Confirm that the event is on the primary calendar at the expected time. If the user asks for a second event for the same claim, the assistant should say it is already on the calendar instead of writing a duplicate.
 12. Return to `/file-claim` and type `cancel my claim`.
 13. Confirm that the chat says to check email and the manifest shows cancel CIBA as pending. Open the Asynchronous Approval email for the same signed-in user. The request code should match the manifest as `Cancel-claim-#<id>`.
-14. Select **Accept** in the email. Return to the app and confirm that the chat and manifest report the claim as cancelled.
+14. In the email, confirm that `Cancel-claim-#<id>` matches the manifest ID (ignoring case). Select **Review**, then **Accept** on the Auth0 page. Return to the app and wait for the next poll; the chat and manifest should report the claim as cancelled.
 15. Sign out and confirm that the app returns to the signed-out landing page.
 
-For a negative check, repeat the cancellation with a fresh claim and select **Decline**, or let the request expire. The claim should remain unchanged, and the assistant should not claim that it was cancelled. Auth0 expiry is about five minutes for this app's `requested_expiry=301`.
+For a negative check, select **New Chat**, file and confirm a second claim, ask to cancel it, and verify its email code. Select **Review** in the email, then **Decline** on the Auth0 page (or let the request expire). The manifest should show the cancellation as **Denied** while the claim stays **Approved**, and the assistant should not say it was cancelled. Auth0 expiry is about five minutes for this app's `requested_expiry=301`.
 
 If Google consent succeeds but every calendar write fails, stop and check the Google connection scopes, Google API enablement, My Account API permission, refresh token configuration, and MRRT policy in Part 2.
 
@@ -98,7 +98,7 @@ Open **Settings → Advanced Settings → Grant Types**. The demo requires:
 
 ![Grant types enabled for Hero Shield Insurance](getting-started/03-app-grant-types.png)
 
-The Token Vault exchange grant is `urn:auth0:params:oauth:grant-type:token-exchange:federated-connection-access-token`. The reference screenshot is from a demo tenant and includes grants the demo does not need. The required grants are the four listed above. Avoid enabling password-based or otherwise unnecessary grants.
+The Token Vault exchange grant is `urn:auth0:params:oauth:grant-type:token-exchange:federated-connection-access-token`. A new Regular Web Application enables **Implicit** and **Client Credentials** by default; untick both, along with **Password**, so only the four grants above remain. The reference screenshot is from a demo tenant and includes grants the demo does not need.
 
 Official references: [Configure Token Vault](https://auth0.com/docs/secure/call-apis-on-users-behalf/token-vault/configure-token-vault) and [Client-Initiated Backchannel Authentication Flow](https://auth0.com/docs/get-started/authentication-and-authorization-flow/client-initiated-backchannel-authentication-flow).
 
@@ -169,6 +169,8 @@ Official references: [Google Calendar API](https://developers.google.com/calenda
 4. Enable **Offline Access** when Auth0 prompts for it. Connected Accounts requires a refresh token from Google.
 5. Allow only the scope the app needs:
    - `https://www.googleapis.com/auth/calendar`
+
+   If the connection is shared with other apps, it may already list extra scopes. Leave them in place; this app needs only `https://www.googleapis.com/auth/calendar`.
 6. Save.
 
 ![Google connection configured for authentication and Connected Accounts for Token Vault](getting-started/09-google-oauth2-token-vault.png)
@@ -243,6 +245,7 @@ AUTH0_DOMAIN=your-tenant.us.auth0.com
 AUTH0_CLIENT_ID=your-client-id
 AUTH0_CLIENT_SECRET=your-client-secret
 AUTH0_SECRET=your-random-64-character-hex-secret
+# AUTH0_GOOGLE_CONNECTION=google-oauth2
 DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 AI_GATEWAY_API_KEY=your-local-ai-gateway-key
 # AI_GATEWAY_MODEL=anthropic/claude-opus-5
@@ -326,7 +329,7 @@ A passing customer-zero run means you can answer yes to all of these:
 - A repeated calendar request does not create a duplicate event for the same claim.
 - `cancel my claim` starts a CIBA approval email for the signed-in user.
 - The email request code matches the claim ID in the manifest.
-- Accepting the email marks the claim cancelled in the app.
+- Selecting **Review** in the email and **Accept** on the Auth0 page marks the claim cancelled in the app.
 - Declining or expiry leaves the claim unchanged.
 - Hero Shield does not display access tokens or refresh tokens.
 - No secret or token was pasted into the repo, an issue, or a pull request.
