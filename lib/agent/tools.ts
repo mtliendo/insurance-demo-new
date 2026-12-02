@@ -7,6 +7,7 @@ import {
   tryWriteHostCalendarEvent,
 } from '@/lib/ciba-flow'
 import { resolveEventWindow } from '@/lib/google-calendar'
+import { isGoogleConnected } from '@/lib/google'
 import { isBoardDemoEnabled } from '@/lib/demo-flags'
 import { isAdmin } from '@/lib/host'
 import { auth0 } from '@/lib/auth0'
@@ -71,7 +72,14 @@ async function writeCalendarOrExplain(
     case 'no_google':
       return googleCalendarNotConnectedToolResult(isAdmin(session.user))
     case 'not_admin':
-      return googleCalendarNotConnectedToolResult(false)
+      if (!(await isGoogleConnected())) {
+        return googleCalendarNotConnectedToolResult(false)
+      }
+      return [
+        'Only the host can add appointments to Google Calendar, so no calendar event was written.',
+        'Tell the user that only the host can add appointments to Google Calendar.',
+        'Do not link to Settings or tell them to open Settings. Do not mention a CIBA board or QR.',
+      ].join(' ')
     case 'skipped':
       return 'No calendar write for this claim status. If they still need to file, use publish_claim_submission.'
     default:
