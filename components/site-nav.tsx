@@ -6,19 +6,22 @@ import { FileText, LogIn, LogOut, Settings, ShieldHalf, User } from 'lucide-reac
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { isBoardDemoEnabled } from '@/lib/demo-flags'
+import { isAdminEmail } from '@/lib/host'
 
-const LINKS = [
-  { href: '/', label: 'Home' },
-  ...(isBoardDemoEnabled()
-    ? [
-        { href: '/join', label: 'Join' },
-        { href: '/host', label: 'Board' },
-      ]
-    : [{ href: '/host', label: 'Host' }]),
-]
+function navLinks(isAdmin: boolean) {
+  return [
+    { href: '/', label: 'Home' },
+    ...(isBoardDemoEnabled() ? [{ href: '/join', label: 'Join' }] : []),
+    ...(isAdmin
+      ? [{ href: '/host', label: isBoardDemoEnabled() ? 'Board' : 'Host' }]
+      : []),
+  ]
+}
 
 export function SiteNav() {
   const { user, isLoading } = useUser()
+  const admin = Boolean(user && isAdminEmail(user.email))
+  const links = navLinks(admin)
 
   return (
     <nav className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl">
@@ -44,7 +47,7 @@ export function SiteNav() {
           </Link>
 
           <div className="hidden items-center gap-8 md:flex">
-            {LINKS.map(({ href, label }) => (
+            {links.map(({ href, label }) => (
               <Link
                 key={label}
                 href={href}
@@ -68,12 +71,14 @@ export function SiteNav() {
                     File a Claim
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-                  <Link href="/settings" aria-label="Host settings">
-                    <Settings className="h-4 w-4 sm:mr-2" />
-                    <span className="hidden md:inline">Settings</span>
-                  </Link>
-                </Button>
+                {admin && (
+                  <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+                    <Link href="/settings" aria-label="Host settings">
+                      <Settings className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden md:inline">Settings</span>
+                    </Link>
+                  </Button>
+                )}
                 <Link href="/profile" className="group relative">
                   {/* Dashed ring spins up when you hover the avatar. */}
                   <span className="pointer-events-none absolute -inset-1 rounded-full border border-dashed border-hud/0 transition-colors duration-300 group-hover:border-hud/60 group-hover:[animation:spin_6s_linear_infinite]" />

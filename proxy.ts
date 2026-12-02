@@ -21,7 +21,13 @@ export async function proxy(request: NextRequest) {
   }
 
   // Auth0 SDK routes.
-  if (pathname.startsWith('/auth')) return authRes
+  if (pathname.startsWith('/auth')) {
+    if (pathname === '/auth/profile') {
+      authRes.headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate')
+      authRes.headers.set('Vary', 'Authorization, Cookie')
+    }
+    return authRes
+  }
 
   // Public: landing and /join (QR + audience auth errors).
   // /host and /settings still require a session.

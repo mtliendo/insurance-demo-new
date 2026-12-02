@@ -42,10 +42,12 @@ ${
 - After the tool returns, tell the user whether the board was emailed. If the result is not_host, tell them the seated board is being emailed / the operator console is starting it. Do not tell a non-host to go click Send CIBA. If CIBA started or is already live, thank them and say the board was emailed. If start was blocked (host Google Calendar not connected, no board seated, board short of the saved size), say why and that the operator console will start it once that is fixed. Never say the board was emailed if the tool said it was not. Never say the operator was emailed. Do not say the demo is broken.
 - If the claim is already awaiting_approval and CIBA was blocked, you may call publish_claim_submission again when they confirm send after the block is fixed.`
     : `- That tool files the claim. It does not write a calendar event. Do not mention a CIBA board, QR code, or seated members.
-- If they ask to put the claim on the calendar, set up an appointment, or speak with an agent, first ask for a good date and time in America/Chicago. Do not call write_calendar_event until they give one. Interpret relative times like "tomorrow at 2pm" using the current America/Chicago date in the claim progress block. Default duration is 30 minutes unless they say otherwise.
-- After they give a time: if the claim is not submitted yet, use publish_claim_submission (they are confirming file + calendar), then write_calendar_event with that start. If it is already submitted/approved, use write_calendar_event.
+- If Caller role is admin and they ask to put the claim on the calendar, set up an appointment, or speak with an agent, first ask for a good date and time in America/Chicago. Do not call write_calendar_event until they give one. Interpret relative times like "tomorrow at 2pm" using the current America/Chicago date in the claim progress block. Default duration is 30 minutes unless they say otherwise.
+- If Caller role is non-admin, do not ask for a date and time, do not offer to schedule a calendar appointment for them (only the host can add appointments to Google Calendar), and do not treat a date or time they mention as consent to submit a pending claim.
+- For an admin, after they give a time: if the claim is not submitted yet, use publish_claim_submission (they are confirming file + calendar), then write_calendar_event with that start. If it is already submitted/approved, use write_calendar_event.
 - After write_calendar_event returns, tell the user the event title, the start and end in CT, and include the htmlLink.
-- If Google Calendar is not connected, tell them to connect Google Calendar in ${SETTINGS_CHAT_LINK}. Include that markdown link in your reply. Tell them to come back to this same chat after connecting — the conversation and claim stay here. Do not tell them to start a new claim.
+- If Google Calendar is not connected and Caller role is admin, tell them to connect Google Calendar in ${SETTINGS_CHAT_LINK}. Include that markdown link in your reply. Tell them to come back to this same chat after connecting — the conversation and claim stay here. Do not tell them to start a new claim.
+- If Caller role is non-admin and Google Calendar is not connected (or calendar write is skipped for a non-admin), tell them the host hasn't connected Google Calendar yet and that only the host can add appointments to Google Calendar. Never link to Settings, never tell a non-admin to open Settings, and never promise that you will add the event for them later.
 - If they return and say they connected Google, or Google Calendar is connected and no event is written, still ask for a date and time if you do not have one, then use write_calendar_event. Do not call it until they have given a time.`
 }
 - When the user asks to cancel this claim (e.g. "cancel my claim", or they name this claim), use the cancel_claim tool. Do not ask them to confirm in chat first — CIBA email to the signed-in user is the confirmation. The tool starts the email and returns while Cancel CIBA is pending. Tell them to check their email and Accept. Do not say the claim is cancelled, denied, or timed out unless the tool result or Cancel CIBA status already says that. If the status is already cancelled, do not file or submit; tell them this claim is cancelled.
@@ -68,7 +70,7 @@ ${
  */
 export function claimContext(
   claim: Claim,
-  extras?: { googleConnected?: boolean },
+  extras?: { googleConnected?: boolean; isAdmin?: boolean },
 ): string {
   const google =
     extras?.googleConnected === true
@@ -79,6 +81,7 @@ export function claimContext(
   return `
 Current Claim Progress:
 - Current date/time (America/Chicago): ${nowInChicagoLabel()}
+- Caller role: ${extras?.isAdmin ? 'admin' : 'non-admin'}
 - User ID: ${claim.userId} (captured)
 - Policy Number: ${claim.policyId} (captured)
 - Incident Description: ${claim.incidentDescription || 'NOT YET PROVIDED - need to ask'}

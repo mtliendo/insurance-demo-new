@@ -59,27 +59,38 @@ auth0 apps create \
 ```
 
 The output carries `CLIENT ID` and `CLIENT SECRET`. Get the tenant domain with
-`auth0 tenants list` — use the bare host, e.g. `focusotter-apps.us.auth0.com`, with
+`auth0 tenants list` — use the bare host, e.g. `demo-showcase.us.auth0.com`, with
 **no `https://`** prefix.
 
 ### Option B — dashboard (ask the human)
 
 Applications → Create Application → **Regular Web Application** → Settings:
 
-- **Allowed Callback URLs**: `http://localhost:3000/auth/callback`
-- **Allowed Logout URLs**: `http://localhost:3000`
-- **Allowed Web Origins**: `http://localhost:3000`
+- **Allowed Callback URLs**: `http://localhost:3000/auth/callback` (add your Vercel production and preview `https://<domain>/auth/callback` URLs when deploying)
+- **Allowed Logout URLs**: `http://localhost:3000` (add your Vercel production and preview origins)
+- **Allowed Web Origins**: `http://localhost:3000` (add your Vercel production and preview origins)
 
-Then ask the human for Domain, Client ID, and Client Secret from that Settings tab.
+Then under the same application:
+
+1. **Settings → Advanced Settings → Grant Types**: enable **Authorization Code**, **Refresh Token**, **Client Initiated Backchannel Authentication (CIBA)**, and **Token Vault** (Federated Connection Access Token Exchange), then **Save**.
+2. **Settings → Client Initiated Backchannel Authentication (CIBA)**: enable the **Email** notification channel, then **Save**.
+3. **Settings → Refresh Token Expiration**: enable **Idle** and **Maximum** refresh token lifetimes (leave Refresh Token Rotation off), then under **Multi-Resource Refresh Token (MRRT)** click **Edit Configuration** and enable **Auth0 My Account API** (`https://<domain>/me/`) with `create:me:connected_accounts`, then **Save**.
+4. **APIs** tab → **Auth0 My Account API** → **User-delegated** access → grant `create:me:connected_accounts` → **Update**.
+5. **Connections** tab: enable `google-oauth2` and `Username-Password-Authentication`.
+6. **Authentication → Social → `google-oauth2`**: enable **Connected Accounts for Token Vault**, **Offline Access**, and **Google Calendar** scopes, then **Save**.
+7. **Branding → Email Templates → Asynchronous Approval**: confirm the template is **Enabled**.
+
+Then copy Domain, Client ID, and Client Secret from the Settings tab.
 
 ### Fill in
 
 ```dotenv
 APP_BASE_URL=http://localhost:3000
-AUTH0_DOMAIN=focusotter-apps.us.auth0.com
+AUTH0_DOMAIN=demo-showcase.us.auth0.com
 AUTH0_CLIENT_ID=...
 AUTH0_CLIENT_SECRET=...
 AUTH0_SECRET=            # generate: openssl rand -hex 32
+# AUTH0_GOOGLE_CONNECTION=google-oauth2  # optional override for Token Vault Google connection
 ```
 
 `AUTH0_SECRET` encrypts the session cookie. It is generated locally, not fetched
@@ -166,13 +177,18 @@ once, on `/settings`.
 Follow the pattern in
 [mtliendo/auth0-calendar-workshop](https://github.com/mtliendo/auth0-calendar-workshop):
 
-1. Enable Token Vault on the tenant and add a **Google OAuth 2.0** connection
-   with Calendar scope.
-2. Enable that connection on this application.
-3. [lib/auth0.ts](lib/auth0.ts) sets `enableConnectAccountEndpoint: true`.
-   Login scope is `openid profile email` only — **no Google calendar
-   scope** and **no `offline_access`** on audience Universal Login. Host
-   Calendar is host-only `/auth/connect`.
+1. Enable Token Vault on the tenant and configure the **Google OAuth 2.0**
+   (`google-oauth2`) social connection with **Connected Accounts for Token
+   Vault**, **Offline Access**, and **Google Calendar** scopes.
+2. On the Regular Web Application: enable the **Token Vault** grant type,
+   grant `create:me:connected_accounts` under **APIs → Auth0 My Account API
+   (User-delegated)**, configure a non-rotating **Multi-Resource Refresh Token
+   (MRRT)** policy for **Auth0 My Account API**, and enable `google-oauth2`
+   and `Username-Password-Authentication` on the **Connections** tab.
+3. [lib/auth0.ts](lib/auth0.ts) sets `enableConnectAccountEndpoint: true` and
+   requests `openid profile email offline_access` on login (no Google Calendar
+   scope on Universal Login; Calendar scope is requested only on host
+   `/auth/connect`).
 4. Host clicks **Connect Google Calendar** → `/auth/connect` (proxy-gated to
    the host) with `scopes=https://www.googleapis.com/auth/calendar`.
 5. After CIBA yeses hit the saved threshold the **host session** calls

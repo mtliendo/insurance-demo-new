@@ -181,12 +181,23 @@ most 64 characters, charset `A-Za-z0-9+-_.,:#`, no spaces
 Board members do **not** connect Google. Only the demo host does, once,
 on `/settings`.
 
-1. Enable Token Vault on the tenant.
-2. Add a **Google OAuth 2.0** connection with Calendar scope.
-3. Enable that connection on this application.
-4. [lib/auth0.ts](lib/auth0.ts) sets `enableConnectAccountEndpoint: true`.
-   Audience login is `openid profile email` only.
-5. Host clicks **Connect Google Calendar** → `/auth/connect` (admin-gated)
+1. On **Authentication → Social → `google-oauth2`**, enable **Connected
+   Accounts for Token Vault**, **Offline Access**, and **Google Calendar**
+   scopes.
+2. On this Regular Web Application:
+   - **Settings → Advanced Settings → Grant Types**: enable **Token Vault**
+     (alongside Authorization Code, Refresh Token, and CIBA).
+   - **APIs → Auth0 My Account API**: enable **User-delegated** access with
+     `create:me:connected_accounts`.
+   - **Settings → Refresh Token Expiration / MRRT**: enable Idle and Maximum
+     expiration (non-rotating) and add an MRRT policy for **Auth0 My Account
+     API** (`create:me:connected_accounts`).
+   - **Connections**: enable `google-oauth2` and
+     `Username-Password-Authentication`.
+3. [lib/auth0.ts](lib/auth0.ts) sets `enableConnectAccountEndpoint: true` and
+   uses `openid profile email offline_access` on login (no Google Calendar
+   scope on Universal Login).
+4. Host clicks **Connect Google Calendar** → `/auth/connect` (admin-gated)
    with `scopes=https://www.googleapis.com/auth/calendar`.
 
 If the host has not connected Google, **CIBA is not sent**. A board yes

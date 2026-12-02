@@ -477,14 +477,20 @@ export function FileClaimClient({
                   !claim.calendarEventId &&
                   (isApproved || isAwaiting) && (
                     <p className="mt-3 text-xs text-gold">
-                      Connect Google Calendar in{' '}
-                      <Link
-                        href="/settings"
-                        className="font-medium text-foreground underline underline-offset-2"
-                      >
-                        Settings
-                      </Link>
-                      , then come back to this chat to add the appointment.
+                      {isHost ? (
+                        <>
+                          Connect Google Calendar in{' '}
+                          <Link
+                            href="/settings"
+                            className="font-medium text-foreground underline underline-offset-2"
+                          >
+                            Settings
+                          </Link>
+                          , then come back to this chat to add the appointment.
+                        </>
+                      ) : (
+                        "The host hasn't connected Google Calendar yet."
+                      )}
                     </p>
                   )}
 
@@ -535,38 +541,94 @@ export function FileClaimClient({
 }
 
 const CHAT_LINK_RE = /\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+const CHAT_BOLD_RE = /\*\*([^*\n]+?)\*\*/g
+const CHAT_INLINE_RE =
+  /\*\*([^*\n]+?)\*\*|\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
 
-/** Turn assistant markdown links such as [Settings](/settings) into real links. */
+function renderChatLinkNode(
+  href: string,
+  label: ReactNode,
+  key: string,
+  bold = false,
+): ReactNode {
+  const className = `${bold ? 'font-semibold' : 'font-medium'} text-hud underline underline-offset-2`
+  if (href.startsWith('http://') || href.startsWith('https://')) {
+    return (
+      <a
+        key={key}
+        href={href}
+        className={className}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {label}
+      </a>
+    )
+  }
+  return (
+    <Link key={key} href={href} className={className}>
+      {label}
+    </Link>
+  )
+}
+
+function renderBoldText(text: string, keyPrefix: string): ReactNode {
+  if (!text.includes('**')) return text
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let i = 0
+  for (const match of text.matchAll(CHAT_BOLD_RE)) {
+    const index = match.index ?? 0
+    if (index > lastIndex) parts.push(text.slice(lastIndex, index))
+    parts.push(
+      <strong key={`${keyPrefix}-b-${i++}`} className="font-semibold">
+        {match[1]}
+      </strong>,
+    )
+    lastIndex = index + match[0].length
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return parts.length > 0 ? parts : text
+}
+
+function renderLinksInBold(text: string, keyPrefix: string): ReactNode {
+  if (!text.includes('[')) return text
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let i = 0
+  for (const match of text.matchAll(CHAT_LINK_RE)) {
+    const index = match.index ?? 0
+    if (index > lastIndex) parts.push(text.slice(lastIndex, index))
+    parts.push(renderChatLinkNode(match[2], match[1], `${keyPrefix}-l-${i++}`, true))
+    lastIndex = index + match[0].length
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return parts.length > 0 ? parts : text
+}
+
+/** Turn assistant markdown links and **bold** spans into real elements. */
 function renderChatLinks(content: string): ReactNode[] {
   const parts: ReactNode[] = []
   let lastIndex = 0
   let key = 0
-  for (const match of content.matchAll(CHAT_LINK_RE)) {
+  for (const match of content.matchAll(CHAT_INLINE_RE)) {
     const index = match.index ?? 0
     if (index > lastIndex) parts.push(content.slice(lastIndex, index))
-    const href = match[2]
-    const external = href.startsWith('http://') || href.startsWith('https://')
-    parts.push(
-      external ? (
-        <a
-          key={key++}
-          href={href}
-          className="font-medium text-hud underline underline-offset-2"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {match[1]}
-        </a>
-      ) : (
-        <Link
-          key={key++}
-          href={href}
-          className="font-medium text-hud underline underline-offset-2"
-        >
-          {match[1]}
-        </Link>
-      ),
-    )
+    const boldText = match[1]
+    const linkLabel = match[2]
+    const linkHref = match[3]
+
+    if (boldText !== undefined) {
+      const k = `b-${key++}`
+      parts.push(
+        <strong key={k} className="font-semibold">
+          {renderLinksInBold(boldText, k)}
+        </strong>,
+      )
+    } else if (linkHref !== undefined && linkLabel !== undefined) {
+      const k = `l-${key++}`
+      parts.push(renderChatLinkNode(linkHref, renderBoldText(linkLabel, k), k))
+    }
     lastIndex = index + match[0].length
   }
   if (lastIndex < content.length) parts.push(content.slice(lastIndex))

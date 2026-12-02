@@ -7,7 +7,9 @@ import {
   tryWriteHostCalendarEvent,
 } from '@/lib/ciba-flow'
 import { resolveEventWindow } from '@/lib/google-calendar'
+import { isGoogleConnected } from '@/lib/google'
 import { isBoardDemoEnabled } from '@/lib/demo-flags'
+import { isAdmin } from '@/lib/host'
 import { auth0 } from '@/lib/auth0'
 import {
   approveClaimWithoutBoard,
@@ -22,7 +24,14 @@ import {
 } from '@/lib/agent/system-prompt'
 import type { Claim } from '@/lib/types'
 
-function googleCalendarNotConnectedToolResult(): string {
+function googleCalendarNotConnectedToolResult(admin: boolean): string {
+  if (!admin) {
+    return [
+      'The host has not connected Google Calendar yet, so no calendar event was written.',
+      "Tell the user the host hasn't connected Google Calendar yet and that only the host can add the appointment to Google Calendar once connected.",
+      'Do not link to Settings, do not tell them to open Settings, and do not promise that you will add the event for them later. Do not mention a CIBA board or QR.',
+    ].join(' ')
+  }
   return [
     'Google Calendar is not connected, so no Token Vault event was written.',
     `Tell the user to connect Google Calendar in ${SETTINGS_CHAT_LINK}. Include that markdown link in your reply.`,
@@ -61,9 +70,16 @@ async function writeCalendarOrExplain(
     case 'already':
       return 'A Google Calendar event is already on this claim. Tell the user it is already on the calendar.'
     case 'no_google':
-      return googleCalendarNotConnectedToolResult()
+      return googleCalendarNotConnectedToolResult(isAdmin(session.user))
     case 'not_admin':
-      return 'This session is not an admin, so Token Vault did not write a calendar event.'
+      if (!(await isGoogleConnected())) {
+        return googleCalendarNotConnectedToolResult(false)
+      }
+      return [
+        'Only the host can add appointments to Google Calendar, so no calendar event was written.',
+        'Tell the user that only the host can add appointments to Google Calendar.',
+        'Do not link to Settings or tell them to open Settings. Do not mention a CIBA board or QR.',
+      ].join(' ')
     case 'skipped':
       return 'No calendar write for this claim status. If they still need to file, use publish_claim_submission.'
     default:
@@ -75,7 +91,10 @@ async function writeCalendarOrExplain(
  * AI SDK tools for one claim. Each execute writes Neon, then the agent
  * loop re-reads the row so the next system prompt matches the database.
  */
-export function claimTools(claim: Claim, actor: { sub: string }) {
+export function claimTools(
+  claim: Claim,
+  actor: { sub: string; isAdmin?: boolean },
+) {
   return {
     save_claim_details: tool({
       description:
@@ -146,6 +165,14 @@ Ask the user if they are ready to submit this claim for processing.`
           return cibaStartAgentMessage(ciba)
         }
         await approveClaimWithoutBoard(claim.id)
+        if (!actor.isAdmin) {
+          return [
+            'Claim submitted and approved.',
+            'No calendar event was written because only the host can add appointments to Google Calendar.',
+            'Do not ask the user for a date and time or offer to schedule a calendar event for them.',
+            'Do not mention a CIBA board or QR.',
+          ].join(' ')
+        }
         return [
           'Claim submitted and approved.',
           'No calendar event was written.',

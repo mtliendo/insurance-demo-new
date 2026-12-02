@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { auth0 } from '@/lib/auth0'
-import { isGoogleConnected } from '@/lib/google'
+import { hostConnectAccountHref, isGoogleConnected } from '@/lib/google'
 import { isAdmin } from '@/lib/host'
 import { SiteNav } from '@/components/site-nav'
 import { SettingsClient } from '@/components/settings-client'
@@ -28,6 +28,7 @@ export default async function SettingsPage({
         userName={session.user.name ?? 'Host'}
         userEmail={typeof session.user.email === 'string' ? session.user.email : ''}
         googleConnected={await isGoogleConnected()}
+        connectHref={hostConnectAccountHref()}
         connectError={error}
       />
     </>

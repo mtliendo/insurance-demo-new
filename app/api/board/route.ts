@@ -65,6 +65,11 @@ export async function GET() {
           }
         : null,
     },
-    { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+    {
+      headers: {
+        'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+        Vary: 'Authorization, Cookie',
+      },
+    },
   )
 }
