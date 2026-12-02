@@ -540,15 +540,44 @@ export function FileClaimClient({
   )
 }
 
+const CHAT_LINK_RE = /\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+const CHAT_BOLD_RE = /\*\*([^*\n]+?)\*\*/g
 const CHAT_INLINE_RE =
-  /\*\*\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)\*\*|\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)|\*\*([^*\n]+?)\*\*/g
+  /\*\*([^*\n]+?)\*\*|\[([^\]]+)\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+
+function renderChatLinkNode(
+  href: string,
+  label: ReactNode,
+  key: string,
+  bold = false,
+): ReactNode {
+  const className = `${bold ? 'font-semibold' : 'font-medium'} text-hud underline underline-offset-2`
+  if (href.startsWith('http://') || href.startsWith('https://')) {
+    return (
+      <a
+        key={key}
+        href={href}
+        className={className}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {label}
+      </a>
+    )
+  }
+  return (
+    <Link key={key} href={href} className={className}>
+      {label}
+    </Link>
+  )
+}
 
 function renderBoldText(text: string, keyPrefix: string): ReactNode {
   if (!text.includes('**')) return text
   const parts: ReactNode[] = []
   let lastIndex = 0
   let i = 0
-  for (const match of text.matchAll(/\*\*([^*\n]+?)\*\*/g)) {
+  for (const match of text.matchAll(CHAT_BOLD_RE)) {
     const index = match.index ?? 0
     if (index > lastIndex) parts.push(text.slice(lastIndex, index))
     parts.push(
@@ -556,6 +585,21 @@ function renderBoldText(text: string, keyPrefix: string): ReactNode {
         {match[1]}
       </strong>,
     )
+    lastIndex = index + match[0].length
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return parts.length > 0 ? parts : text
+}
+
+function renderLinksInBold(text: string, keyPrefix: string): ReactNode {
+  if (!text.includes('[')) return text
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let i = 0
+  for (const match of text.matchAll(CHAT_LINK_RE)) {
+    const index = match.index ?? 0
+    if (index > lastIndex) parts.push(text.slice(lastIndex, index))
+    parts.push(renderChatLinkNode(match[2], match[1], `${keyPrefix}-l-${i++}`, true))
     lastIndex = index + match[0].length
   }
   if (lastIndex < text.length) parts.push(text.slice(lastIndex))
@@ -570,67 +614,20 @@ function renderChatLinks(content: string): ReactNode[] {
   for (const match of content.matchAll(CHAT_INLINE_RE)) {
     const index = match.index ?? 0
     if (index > lastIndex) parts.push(content.slice(lastIndex, index))
-    const boldLinkLabel = match[1]
-    const boldLinkHref = match[2]
-    const linkLabel = match[3]
-    const linkHref = match[4]
-    const boldText = match[5]
+    const boldText = match[1]
+    const linkLabel = match[2]
+    const linkHref = match[3]
 
-    if (boldLinkHref !== undefined) {
-      const external =
-        boldLinkHref.startsWith('http://') || boldLinkHref.startsWith('https://')
+    if (boldText !== undefined) {
+      const k = `b-${key++}`
       parts.push(
-        external ? (
-          <a
-            key={key++}
-            href={boldLinkHref}
-            className="font-semibold text-hud underline underline-offset-2"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {boldLinkLabel}
-          </a>
-        ) : (
-          <Link
-            key={key++}
-            href={boldLinkHref}
-            className="font-semibold text-hud underline underline-offset-2"
-          >
-            {boldLinkLabel}
-          </Link>
-        ),
-      )
-    } else if (linkHref !== undefined && linkLabel !== undefined) {
-      const external =
-        linkHref.startsWith('http://') || linkHref.startsWith('https://')
-      const labelNode = renderBoldText(linkLabel, `l-${key}`)
-      parts.push(
-        external ? (
-          <a
-            key={key++}
-            href={linkHref}
-            className="font-medium text-hud underline underline-offset-2"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {labelNode}
-          </a>
-        ) : (
-          <Link
-            key={key++}
-            href={linkHref}
-            className="font-medium text-hud underline underline-offset-2"
-          >
-            {labelNode}
-          </Link>
-        ),
-      )
-    } else if (boldText !== undefined) {
-      parts.push(
-        <strong key={key++} className="font-semibold">
-          {boldText}
+        <strong key={k} className="font-semibold">
+          {renderLinksInBold(boldText, k)}
         </strong>,
       )
+    } else if (linkHref !== undefined && linkLabel !== undefined) {
+      const k = `l-${key++}`
+      parts.push(renderChatLinkNode(linkHref, renderBoldText(linkLabel, k), k))
     }
     lastIndex = index + match[0].length
   }
